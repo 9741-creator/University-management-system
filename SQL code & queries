@@ -1,0 +1,184 @@
+CREATE TABLE Student1(
+    student_id INT PRIMARY KEY,
+    first_name VARCHAR UNIQUE,
+    last_name VARCHAR,
+    gender CHAR,
+    date_birth DATE,
+    email VARCHAR UNIQUE,
+    phone_no BIGINT,
+    adress VARCHAR
+);
+SELECT * FROM  Student1
+INSERT INTO Student1(student_id, first_name, last_name, gender, date_birth, email, phone_no, adress)
+VALUES
+(1,'Arjun','Kumar','M','2002-04-15','arjun@gmail.com',9876543210,'Bangalore'),
+(2,'Meera','Sharma','F','2003-07-19','meera@gmail.com',8765432109,'Mysore'),
+(3,'Rahul','Nayak','M','2002-09-12','rahul@gmail.com',7654321098,'Hubli'),
+(4,'Priya','Rao','F','2003-11-23','priya@gmail.com',6543210987,'Udupi'),
+(5,'Vikram','Shetty','M','2003-02-03','vikram@gmail.com',5432109876,'Hassan');
+
+CREATE TABLE Courses2(
+    course_id INT PRIMARY KEY,
+    course_name VARCHAR NOT NULL,
+    credits INT,
+    Department VARCHAR
+);
+
+select * from  Courses2
+INSERT INTO Courses2(course_id, course_name, credits, Department)
+VALUES
+(21,'Java',4,'CSE'),
+(22,'Database',4,'CSE'),
+(23,'VLSI',4,'ECE'),
+(24,'Control Systems',4,'EEE'),
+(25,'Python',4,'CSE');
+
+
+CREATE TABLE Profesor3(
+    profesor_id INT PRIMARY KEY,
+    profesor_name VARCHAR,
+    email VARCHAR UNIQUE,
+    Department VARCHAR
+);
+
+SELECT * FROM Profesor3
+INSERT INTO Profesor3(profesor_id, profesor_name, email, Department)
+VALUES
+(100,'Dr. Mehta','mehta@gmail.com','CSE'),
+(101,'Prof. Anjali','anjali@gmail.com','ECE'),
+(102,'Dr. Ravi','ravi@gmail.com','EEE'),
+(103,'Dr. Mohan','mohan@gmail.com','CSE'),
+(104,'Prof. Sneha','sneha@gmail.com','CSE');
+
+
+CREATE TABLE Enrollments(
+    Enroll_id INT PRIMARY KEY,
+    student_id INT,
+    course_id INT,
+    profesor_id INT,
+    Enrollmentdate DATE,
+    grade DECIMAL,
+    FOREIGN KEY(student_id) REFERENCES Student(student_id),
+    FOREIGN KEY(course_id) REFERENCES Courses(course_id),
+    FOREIGN KEY(profesor_id) REFERENCES Profesor(profesor_id)
+);
+
+SELECT * FROM  Enrollments
+INSERT INTO Enrollments(Enroll_id, student_id, course_id, profesor_id, Enrollmentdate, grade)
+VALUES
+(201,1,21,100,'2025-09-22',8.5),
+(202,2,22,103,'2025-09-15',7.8),
+(203,3,23,101,'2025-08-10',9.2),
+(204,4,24,102,'2025-06-28',6.9),
+(205,5,25,104,'2025-07-05',8.0),
+(206,1,22,103,'2025-07-15',8.9), 
+(207,1,23,101,'2025-08-01',7.5); 
+
+-- QUERIES --
+
+--1. List all professors teaching CSE department courses ----
+SELECT p.profesor_name
+FROM Profesor3 p
+JOIN Enrollments e ON p.profesor_id = e.profesor_id
+JOIN Courses2 c ON e.course_id = c.course_id
+WHERE c.Department = 'CSE';
+
+-- 2. Get students with highest grade per course ---
+SELECT s.student_id, s.first_name, s.last_name, e.course_id, e.grade
+FROM Enrollments e
+JOIN Student1 s ON e.student_id = s.student_id
+WHERE (e.course_id, e.grade) IN (
+    SELECT course_id, MAX(grade)
+    FROM Enrollments
+    GROUP BY course_id
+);
+
+-- 3. Get students with maximum number of enrollments----
+SELECT student_id, first_name, last_name
+FROM Student1 s
+WHERE student_id IN (
+    SELECT student_id
+    FROM Enrollments
+    GROUP BY student_id
+    HAVING COUNT(*) = (
+        SELECT MAX(EnrollCount)
+        FROM (
+            SELECT COUNT(*) AS EnrollCount
+            FROM Enrollments
+            GROUP BY student_id
+        ) AS sub
+    )
+);
+
+-- 4. Professor who taught the maximum number of students---
+SELECT profesor_id, profesor_name
+FROM Profesor3
+WHERE profesor_id IN (
+    SELECT profesor_id
+    FROM Enrollments
+    GROUP BY profesor_id
+    HAVING COUNT(DISTINCT student_id) = (
+        SELECT MAX(StudentCount)
+        FROM (
+            SELECT COUNT(DISTINCT student_id) AS StudentCount
+            FROM Enrollments
+            GROUP BY profesor_id
+        ) AS sub
+    )
+);
+
+-- 5. Students enrolled in all courses taught by Dr. Mehta
+SELECT s.student_id, s.first_name, s.last_name
+FROM Student1 s
+WHERE NOT EXISTS (
+    SELECT c.course_id
+    FROM Enrollments e
+    JOIN Profesor3 p ON e.profesor_id = p.profesor_id
+    WHERE p.profesor_name = 'Dr. Mehta'
+    EXCEPT
+    SELECT e2.course_id
+    FROM Enrollments e2
+    WHERE e2.student_id = s.student_id
+);
+
+-- 6. Students scoring above average in Database course
+SELECT s.student_id, s.first_name, s.last_name, e.grade
+FROM Enrollments e
+JOIN Student1 s ON e.student_id = s.student_id
+JOIN Courses2 c ON e.course_id = c.course_id
+WHERE c.course_name = 'Database'
+  AND e.grade > (
+      SELECT AVG(grade)
+      FROM Enrollments e2
+      JOIN Courses2 c2 ON e2.course_id = c2.course_id
+      WHERE c2.course_name = 'Database'
+  );
+
+-- 7. Total credits earned by each student
+SELECT s.student_id, s.first_name, s.last_name, SUM(c.Credits) AS TotalCredits
+FROM Enrollments e
+JOIN Student1 s ON e.student_id = s.student_id
+JOIN Courses2 c ON e.course_id = c.course_id
+GROUP BY s.student_id, s.first_name, s.last_name;
+
+-- 8. Complete student, course, professor details with grade
+SELECT s.first_name, s.last_name AS student_name, c.course_name, p.profesor_name AS Profesorname, e.grade
+FROM Enrollments e
+JOIN Student1 s ON e.student_id = s.student_id
+JOIN Courses2 c ON e.course_id = c.course_id
+JOIN Profesor3 p ON e.profesor_id = p.profesor_id;
+
+-- 9. Professors teaching more than one course
+SELECT p.profesor_id, p.profesor_name
+FROM Enrollments e
+JOIN Profesor3 p ON e.profesor_id = p.profesor_id
+GROUP BY p.profesor_id, p.profesor_name
+HAVING COUNT(DISTINCT e.course_id) > 1;
+
+-- 10. Students enrolled in courses from more than one department-----
+SELECT s.student_id, s.first_name, s.last_name
+FROM Enrollments e
+JOIN Student1 s ON e.student_id = s.student_id
+JOIN Courses2 c ON e.course_id = c.course_id
+GROUP BY s.student_id, s.first_name, s.last_name
+HAVING COUNT(DISTINCT c.Department) > 1;
